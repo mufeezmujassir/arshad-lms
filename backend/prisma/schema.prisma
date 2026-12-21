@@ -1,0 +1,556 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  ORG_ADMIN
+  HR
+  TRAINING_MANAGER
+  OPERATIONS_MANAGER
+  TRAINER
+  EMPLOYEE
+  CLIENT
+}
+
+model Organization {
+  id String @id @default(uuid())
+  name String @unique
+  active Boolean @default(true)
+  users User[]
+  employees Employee[]
+  clients Client[]
+  materials Material[]
+  quizzes Quiz[]
+  assignments Assignment[]
+  sessions TrainingSession[]
+  createdAt DateTime @default(now())
+}
+
+model FeaturePermission {
+  role      Role
+  feature   String
+  enabled   Boolean @default(true)
+  updatedAt DateTime @updatedAt
+
+  @@id([role, feature])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+enum EnrollmentStatus {
+  ASSIGNED
+  IN_PROGRESS
+  PENDING_VERIFICATION
+  COMPLETED
+}
+
+enum AssessmentOutcome {
+  SATISFACTORY
+  REASSESSMENT_REQUIRED
+}
+
+enum AssignmentStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  SUBMITTED
+  UNDER_REVIEW
+  GRADED
+  RESUBMISSION_REQUIRED
+  OVERDUE
+}
+
+enum SessionStatus {
+  SCHEDULED
+  IN_PROGRESS
+  PENDING_VERIFICATION
+  COMPLETED
+  CANCELLED
+}
+
+model User {
+  id           String         @id @default(uuid())
+  email        String         @unique
+  passwordHash String
+  name         String
+  role         Role
+  organizationId String?
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  active       Boolean        @default(true)
+  employeeId   String?        @unique
+  employee     Employee?      @relation(fields: [employeeId], references: [id])
+  clientId     String?
+  client       Client?        @relation(fields: [clientId], references: [id])
+  sessions     AuthSession[]
+  notifications Notification[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+}
+
+model AuthSession {
+  id           String    @id @default(uuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  lastActiveAt DateTime  @default(now())
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+model PasswordReset {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+}
+
+model Employee {
+  id                  String                 @id @default(uuid())
+  organizationId String?
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  number              String
+  fullName            String
+  identityNumber      String
+  phone               String
+  email               String?
+  department          String?
+  designation         String?
+  joiningDate         DateTime               @db.Date
+  status              String                 @default("ACTIVE")
+  users               User[]
+  enrollments         Enrollment[]
+  deployments         Deployment[]
+  quizAttempts        QuizAttempt[]
+  submissions         AssignmentSubmission[]
+  attendance          Attendance[]
+  trainingRecords     TrainingRecord[]
+  assessments         Assessment[]
+  sessionParticipants SessionParticipant[]
+  documents           Document[]
+  materialProgress    MaterialProgress[]
+  assignmentTargets   AssignmentTarget[]
+  remedialTraining    RemedialTraining[]
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  @@unique([organizationId, number])
+  @@unique([organizationId, identityNumber])
+}
+
+model TrainingModule {
+  id           Int               @id
+  name         String
+  description  String
+  deadlineDays Int?
+  enrollments  Enrollment[]
+  materials    Material[]
+  quizzes      Quiz[]
+  assignments  Assignment[]
+  sessions     TrainingSession[]
+  checklists   Checklist[]
+  plans        TrainingPlan[]
+}
+
+model Enrollment {
+  id          String           @id @default(uuid())
+  employeeId  String
+  employee    Employee         @relation(fields: [employeeId], references: [id])
+  moduleId    Int
+  module      TrainingModule   @relation(fields: [moduleId], references: [id])
+  dueAt       DateTime?
+  status      EnrollmentStatus @default(ASSIGNED)
+  completedAt DateTime?
+  createdAt   DateTime         @default(now())
+
+  @@unique([employeeId, moduleId])
+}
+
+model Client {
+  id           String                  @id @default(uuid())
+  organizationId String?
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  name         String
+  contactEmail String?
+  active       Boolean                 @default(true)
+  users        User[]
+  locations    Location[]
+  deployments  Deployment[]
+  requests     ClientTrainingRequest[]
+  createdAt    DateTime                @default(now())
+
+  @@unique([organizationId, name])
+}
+
+model Location {
+  id          String                  @id @default(uuid())
+  clientId    String
+  client      Client                  @relation(fields: [clientId], references: [id])
+  name        String
+  address     String?
+  deployments Deployment[]
+  sessions    TrainingSession[]
+  plans       TrainingPlan[]
+  requests    ClientTrainingRequest[]
+
+  @@unique([clientId, name])
+}
+
+model Deployment {
+  id         String   @id @default(uuid())
+  employeeId String
+  employee   Employee @relation(fields: [employeeId], references: [id])
+  clientId   String
+  client     Client   @relation(fields: [clientId], references: [id])
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id])
+  startAt    DateTime @db.Date
+  endAt      DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([clientId, locationId])
+}
+
+model Material {
+  id          String         @id @default(uuid())
+  organizationId String?
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  moduleId    Int
+  module      TrainingModule @relation(fields: [moduleId], references: [id])
+  title       String
+  description String?
+  objectKey   String
+  mimeType    String
+  size        Int
+  published   Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  progress    MaterialProgress[]
+}
+
+model MaterialProgress {
+  id              String    @id @default(uuid())
+  materialId      String
+  material        Material  @relation(fields: [materialId], references: [id])
+  employeeId      String
+  employee        Employee  @relation(fields: [employeeId], references: [id])
+  firstAccessedAt DateTime  @default(now())
+  lastAccessedAt  DateTime  @default(now())
+  completedAt     DateTime?
+
+  @@unique([materialId, employeeId])
+}
+
+model Quiz {
+  id              String         @id @default(uuid())
+  organizationId String?
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  moduleId        Int
+  module          TrainingModule @relation(fields: [moduleId], references: [id])
+  title           String
+  description     String?
+  durationMinutes Int            @default(30)
+  passMark        Int            @default(70)
+  maxAttempts     Int            @default(3)
+  availableFrom   DateTime?
+  availableUntil  DateTime?
+  publishedAt     DateTime?
+  questions       QuizQuestion[]
+  attempts        QuizAttempt[]
+  createdAt       DateTime       @default(now())
+}
+
+model QuizQuestion {
+  id            String  @id @default(uuid())
+  quizId        String
+  quiz          Quiz    @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  type          String
+  prompt        String
+  points        Int     @default(1)
+  options       Json?
+  correctAnswer Json?
+  order         Int
+}
+
+model QuizAttempt {
+  id            String    @id @default(uuid())
+  quizId        String
+  quiz          Quiz      @relation(fields: [quizId], references: [id])
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id])
+  attemptNumber Int
+  startedAt     DateTime  @default(now())
+  submittedAt   DateTime?
+  answers       Json?
+  score         Float?
+  needsReview   Boolean   @default(false)
+  releasedAt    DateTime?
+
+  @@unique([quizId, employeeId, attemptNumber])
+}
+
+model Assignment {
+  id          String                 @id @default(uuid())
+  organizationId String?
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  moduleId    Int
+  module      TrainingModule         @relation(fields: [moduleId], references: [id])
+  title       String
+  instructions String
+  instructionsObjectKey String?
+  dueAt       DateTime?
+  maxMarks    Int                    @default(100)
+  publishedAt DateTime?
+  submissions AssignmentSubmission[]
+  targets     AssignmentTarget[]
+  createdAt   DateTime               @default(now())
+}
+
+model AssignmentTarget {
+  id           String     @id @default(uuid())
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  employeeId   String
+  employee     Employee   @relation(fields: [employeeId], references: [id])
+
+  @@unique([assignmentId, employeeId])
+}
+
+model AssignmentSubmission {
+  id           String           @id @default(uuid())
+  assignmentId String
+  assignment   Assignment       @relation(fields: [assignmentId], references: [id])
+  employeeId   String
+  employee     Employee         @relation(fields: [employeeId], references: [id])
+  version      Int
+  status       AssignmentStatus @default(SUBMITTED)
+  objectKey    String
+  mimeType     String
+  submittedAt  DateTime         @default(now())
+  marks        Int?
+  feedback     String?
+  gradedAt     DateTime?
+
+  @@unique([assignmentId, employeeId, version])
+}
+
+model TrainingSession {
+  id              String               @id @default(uuid())
+  organizationId String?
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  moduleId        Int
+  module          TrainingModule       @relation(fields: [moduleId], references: [id])
+  title           String
+  startsAt        DateTime
+  endsAt          DateTime
+  locationId      String?
+  location        Location?            @relation(fields: [locationId], references: [id])
+  trainerId       String?
+  status          SessionStatus        @default(SCHEDULED)
+  participants    SessionParticipant[]
+  attendance      Attendance[]
+  trainingRecords TrainingRecord[]
+  assessments     Assessment[]
+  verification    Verification?
+  remedialTraining RemedialTraining[]
+  verificationReviews VerificationReview[]
+  createdAt       DateTime             @default(now())
+}
+
+model SessionParticipant {
+  id         String          @id @default(uuid())
+  sessionId  String
+  session    TrainingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  employeeId String
+  employee   Employee        @relation(fields: [employeeId], references: [id])
+
+  @@unique([sessionId, employeeId])
+}
+
+model Attendance {
+  id           String          @id @default(uuid())
+  sessionId    String
+  session      TrainingSession @relation(fields: [sessionId], references: [id])
+  employeeId   String
+  employee     Employee        @relation(fields: [employeeId], references: [id])
+  present      Boolean
+  status       String          @default("PRESENT")
+  recordedById String
+  recordedAt   DateTime        @default(now())
+
+  @@unique([sessionId, employeeId])
+}
+
+model TrainingRecord {
+  id           String          @id @default(uuid())
+  sessionId    String
+  session      TrainingSession @relation(fields: [sessionId], references: [id])
+  employeeId   String
+  employee     Employee        @relation(fields: [employeeId], references: [id])
+  completed    Boolean
+  recordedById String
+  recordedAt   DateTime        @default(now())
+
+  @@unique([sessionId, employeeId])
+}
+
+model Checklist {
+  id          Int            @id
+  name        String?
+  moduleId    Int?
+  module      TrainingModule? @relation(fields: [moduleId], references: [id])
+  approved    Boolean        @default(false)
+  passingThreshold Int?
+  items       ChecklistItem[]
+  assessments Assessment[]
+}
+
+model OrganizationChecklist {
+  organizationId String
+  checklistId Int
+  name String
+  moduleId Int
+  passingThreshold Int
+  criteria Json
+  updatedAt DateTime @updatedAt
+
+  @@id([organizationId,checklistId])
+}
+
+model ChecklistItem {
+  id          String    @id @default(uuid())
+  checklistId Int
+  checklist   Checklist @relation(fields: [checklistId], references: [id], onDelete: Cascade)
+  criterion   String
+  order       Int
+}
+
+model Assessment {
+  id            String            @id @default(uuid())
+  sessionId     String
+  session       TrainingSession   @relation(fields: [sessionId], references: [id])
+  employeeId    String
+  employee      Employee          @relation(fields: [employeeId], references: [id])
+  checklistId   Int
+  checklist     Checklist         @relation(fields: [checklistId], references: [id])
+  attemptNumber Int
+  outcome       AssessmentOutcome
+  results       Json
+  notes         String?
+  assessedById  String
+  assessedAt    DateTime          @default(now())
+  remedialTraining RemedialTraining[]
+
+  @@unique([sessionId, employeeId, attemptNumber])
+}
+
+model RemedialTraining {
+  id           String          @id @default(uuid())
+  sessionId    String
+  session      TrainingSession @relation(fields: [sessionId], references: [id])
+  employeeId   String
+  employee     Employee        @relation(fields: [employeeId], references: [id])
+  assessmentId String
+  assessment   Assessment      @relation(fields: [assessmentId], references: [id])
+  notes        String
+  trainedById  String
+  trainedAt    DateTime        @default(now())
+}
+
+model Verification {
+  id           String          @id @default(uuid())
+  sessionId    String          @unique
+  session      TrainingSession @relation(fields: [sessionId], references: [id])
+  status       String
+  issues       Json?
+  reviewedById String?
+  reviewedAt   DateTime?
+  approvedById String?
+  approvedAt   DateTime?
+}
+
+model VerificationReview {
+  id           String          @id @default(uuid())
+  sessionId    String
+  session      TrainingSession @relation(fields: [sessionId], references: [id])
+  status       String
+  issues       Json
+  reviewedById String
+  reviewedAt   DateTime        @default(now())
+
+  @@index([sessionId, reviewedAt])
+}
+
+model TrainingPlan {
+  id         String         @id @default(uuid())
+  moduleId   Int            @default(5)
+  module     TrainingModule @relation(fields: [moduleId], references: [id])
+  locationId String
+  location   Location       @relation(fields: [locationId], references: [id])
+  employeeId String
+  title      String
+  dueAt      DateTime
+  status     String         @default("PLANNED")
+  createdAt  DateTime       @default(now())
+
+  @@index([locationId, employeeId])
+}
+
+model ClientTrainingRequest {
+  id         String   @id @default(uuid())
+  clientId   String
+  client     Client   @relation(fields: [clientId], references: [id])
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id])
+  title      String
+  details    String
+  status     String   @default("PENDING")
+  createdAt  DateTime @default(now())
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  title     String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+model Document {
+  id            String   @id @default(uuid())
+  employeeId    String
+  employee      Employee @relation(fields: [employeeId], references: [id])
+  kind          String
+  title         String
+  objectKey     String   @unique
+  mimeType      String
+  size          Int
+  clientVisible Boolean  @default(false)
+  uploadedById  String
+  createdAt     DateTime @default(now())
+
+  @@index([employeeId, kind])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String?
+  details   Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

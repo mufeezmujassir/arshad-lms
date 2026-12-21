@@ -1,0 +1,74 @@
+import 'reflect-metadata';
+import { strict as assert } from 'node:assert';
+import { NestFactory } from '@nestjs/core';
+import { ValidationPipe } from '@nestjs/common';
+import cookieParser from 'cookie-parser';
+import { AppModule } from '../dist/src/app.module';
+
+const base='http://127.0.0.1:4100/api/v1';
+async function main(){
+  const app=await NestFactory.create(AppModule,{logger:false});
+  app.use(cookieParser());app.setGlobalPrefix('api/v1');
+  app.useGlobalPipes(new ValidationPipe({whitelist:true,forbidNonWhitelisted:true,transform:true}));
+  await app.listen(4100,'127.0.0.1');
+  async function request(path:string,method='GET',body?:object,cookie?:string){const response=await fetch(base+path,{method,headers:{...(body?{'Content-Type':'application/json'}:{}),...(cookie?{Cookie:cookie}:{})},body:body?JSON.stringify(body):undefined});const text=await response.text();let data:any;try{data=JSON.parse(text)}catch{data=text}return {status:response.status,data,cookie:response.headers.get('set-cookie')?.split(';')[0]};}
+  try{
+    const login=await request('/auth/login','POST',{email:'test-admin@example.invalid',password:'TemporaryTestOnly!1234'});assert.equal(login.status,201,JSON.stringify(login.data));const cookie=login.cookie!;
+    assert.equal((await request('/settings','PATCH',{day3:3,day7:7,escalationLevel2Days:1,escalationLevel3Days:3},cookie)).status,200);
+    assert.equal((await request('/permissions','PATCH',{role:'HR',feature:'employees',enabled:true},cookie)).status,200);
+    const modules=await request('/training-modules','GET',undefined,cookie);assert.equal(modules.data.length,5);
+    const suffix=Date.now().toString();
+    const employee=await request('/employees','POST',{number:`TEST-${suffix}`,fullName:'Synthetic Test Officer',identityNumber:`NIC-${suffix}`,phone:'0000000000',joiningDate:'2026-12-06'},cookie);assert.equal(employee.status,201,JSON.stringify(employee.data));
+    const employeeId=employee.data.id;
+    const details=await request(`/employees/${employeeId}`,'GET',undefined,cookie);assert.equal(details.data.enrollments.length,4);assert.equal(details.data.enrollments.find((e:any)=>e.moduleId===1).dueAt.slice(0,10),'2026-12-08');
+    const checklist=await request('/checklists/1','PATCH',{name:'Synthetic test checklist',moduleId:1,passingThreshold:100,criteria:['Observed test criterion']},cookie);assert.equal(checklist.status,200);const itemId=checklist.data.items[0].id;
+    const session=await request('/sessions','POST',{moduleId:1,title:'Synthetic test session',startsAt:'2026-12-07T09:00:00.000Z',endsAt:'2026-12-07T10:00:00.000Z',employeeIds:[employeeId]},cookie);assert.equal(session.status,201,JSON.stringify(session.data));const sessionId=session.data.id;
+    const earlyApproval=await request(`/sessions/${sessionId}/approve`,'POST',undefined,cookie);assert.equal(earlyApproval.status,400);
+    assert.equal((await request(`/sessions/${sessionId}/attendance`,'POST',{employeeId,value:true},cookie)).status,201);
+    assert.equal((await request(`/sessions/${sessionId}/training-records`,'POST',{employeeId,value:true},cookie)).status,201);
+    assert.equal((await request(`/sessions/${sessionId}/assessments`,'POST',{employeeId,checklistId:1,outcome:'REASSESSMENT_REQUIRED',results:[{itemId,satisfactory:false}]},cookie)).status,201);
+    const pending=await request(`/sessions/${sessionId}/verify`,'POST',undefined,cookie);assert.equal(pending.data.status,'PENDING');
+    assert.equal((await request(`/sessions/${sessionId}/assessments`,'POST',{employeeId,checklistId:1,outcome:'SATISFACTORY',results:[{itemId,satisfactory:true}]},cookie)).status,400);
+    assert.equal((await request(`/sessions/${sessionId}/remedial-training`,'POST',{employeeId,notes:'Synthetic additional training completed'},cookie)).status,201);
+    assert.equal((await request(`/sessions/${sessionId}/assessments`,'POST',{employeeId,checklistId:1,outcome:'SATISFACTORY',results:[{itemId,satisfactory:true}]},cookie)).status,201);
+    const verified=await request(`/sessions/${sessionId}/verify`,'POST',undefined,cookie);assert.equal(verified.data.status,'VERIFIED',JSON.stringify(verified.data));
+    const approved=await request(`/sessions/${sessionId}/approve`,'POST',undefined,cookie);assert.equal(approved.data.status,'COMPLETED');
+    assert.equal((await request(`/sessions/${sessionId}/attendance`,'POST',{employeeId,value:false},cookie)).status,400);
+    assert.equal((await request(`/sessions/${sessionId}/verify`,'POST',undefined,cookie)).status,400);
+    const finished=await request(`/employees/${employeeId}`,'GET',undefined,cookie);assert.equal(finished.data.enrollments.find((e:any)=>e.moduleId===1).status,'COMPLETED');
+    const user=await request('/users','POST',{name:'Synthetic Employee',email:`emp-${suffix}@example.invalid`,password:'TemporaryEmployee!1234',role:'EMPLOYEE',employeeId},cookie);assert.equal(user.status,201);
+    const quiz=await request('/quizzes','POST',{moduleId:1,title:'Synthetic quiz',durationMinutes:30,passMark:70,maxAttempts:2,questions:[{type:'TRUE_FALSE',prompt:'Synthetic question',points:1,correctAnswer:true}]},cookie);assert.equal(quiz.status,201,JSON.stringify(quiz.data));
+    assert.equal((await request(`/quizzes/${quiz.data.id}/publish`,'POST',undefined,cookie)).status,201);
+    const client=await request('/clients','POST',{name:`Synthetic Client ${suffix}`},cookie);assert.equal(client.status,201);
+    const location=await request('/locations','POST',{clientId:client.data.id,name:'Synthetic Site'},cookie);assert.equal(location.status,201);
+    assert.equal((await request('/deployments','POST',{employeeId,clientId:client.data.id,locationId:location.data.id,startAt:'2026-12-07'},cookie)).status,201);
+    assert.equal((await request('/users','POST',{name:'Synthetic Client User',email:`client-${suffix}@example.invalid`,password:'TemporaryClient!1234',role:'CLIENT',clientId:client.data.id},cookie)).status,201);
+    const second=await request('/employees','POST',{number:`OTHER-${suffix}`,fullName:'Other Test Officer',identityNumber:`OTHER-NIC-${suffix}`,phone:'0000000000',joiningDate:'2026-12-06'},cookie);assert.equal(second.status,201);
+    const employeeLogin=await request('/auth/login','POST',{email:`emp-${suffix}@example.invalid`,password:'TemporaryEmployee!1234'});const employeeCookie=employeeLogin.cookie!;
+    const available=await request('/quizzes','GET',undefined,employeeCookie);const visibleQuiz=available.data.find((q:any)=>q.id===quiz.data.id);assert.ok(visibleQuiz);assert.equal('correctAnswer' in visibleQuiz.questions[0],false);
+    const started=await request(`/quizzes/${quiz.data.id}/attempts`,'POST',undefined,employeeCookie);assert.equal(started.status,201);
+    const submitted=await request(`/quizzes/attempts/${started.data.id}/submit`,'POST',{answers:{[visibleQuiz.questions[0].id]:true}},employeeCookie);assert.equal(submitted.status,201,JSON.stringify(submitted.data));
+    assert.equal((await request(`/quizzes/attempts/${started.data.id}/release`,'POST',undefined,cookie)).status,201);
+    const results=await request('/quizzes/my-attempts','GET',undefined,employeeCookie);assert.equal(results.data.find((x:any)=>x.id===started.data.id).score,100);
+    const forbidden=await request(`/sessions/${sessionId}/attendance`,'POST',{employeeId,value:true},employeeCookie);assert.equal(forbidden.status,403);
+    const visible=await request('/employees','GET',undefined,employeeCookie);assert.equal(visible.data.length,1);assert.equal(visible.data[0].id,employeeId);
+    const clientLogin=await request('/auth/login','POST',{email:`client-${suffix}@example.invalid`,password:'TemporaryClient!1234'});const clientCookie=clientLogin.cookie!;
+    const clientEmployees=await request('/employees','GET',undefined,clientCookie);assert.equal(clientEmployees.data.length,1);assert.equal(clientEmployees.data[0].id,employeeId);assert.equal('identityNumber' in clientEmployees.data[0],false);
+    assert.equal((await request(`/employees/${second.data.id}`,'GET',undefined,clientCookie)).status,403);
+    assert.equal((await request('/quizzes','GET',undefined,clientCookie)).status,403);
+    const report=await fetch(`${base}/reports/employees?format=pdf`,{headers:{Cookie:clientCookie}});assert.equal(report.status,200);assert.equal(report.headers.get('content-type'),'application/pdf');
+    const permissions=await request('/permissions','GET',undefined,cookie);assert.equal(permissions.status,200);assert.ok(permissions.data.matrix.employees.includes('HR'));
+    const settings=await request('/settings','PATCH',{day3:2,day7:7,escalationLevel2Days:1,escalationLevel3Days:3},cookie);assert.equal(settings.status,200);
+    const adjusted=await request('/employees','POST',{number:`ADJUST-${suffix}`,fullName:'Adjusted Deadline Officer',identityNumber:`ADJUST-NIC-${suffix}`,phone:'0000000000',joiningDate:'2026-12-06'},cookie);assert.equal(adjusted.status,201);
+    const adjustedDetails=await request(`/employees/${adjusted.data.id}`,'GET',undefined,cookie);assert.equal(adjustedDetails.data.enrollments.find((e:any)=>e.moduleId===1).dueAt.slice(0,10),'2026-12-07');
+    const hr=await request('/users','POST',{name:'Synthetic HR',email:`hr-${suffix}@example.invalid`,password:'TemporaryHrUser!1234',role:'HR'},cookie);assert.equal(hr.status,201);
+    const hrLogin=await request('/auth/login','POST',{email:`hr-${suffix}@example.invalid`,password:'TemporaryHrUser!1234'});const hrCookie=hrLogin.cookie!;
+    assert.equal((await request('/employees','GET',undefined,hrCookie)).status,200);
+    assert.equal((await request('/permissions','PATCH',{role:'HR',feature:'employees',enabled:false},cookie)).status,200);
+    assert.equal((await request('/employees','GET',undefined,hrCookie)).status,403);
+    const hrMe=await request('/auth/me','GET',undefined,hrCookie);assert.equal(hrMe.data.permissions.includes('employees'),false);
+    const logout=await request('/auth/logout','POST',undefined,employeeCookie);assert.equal(logout.status,201);assert.equal((await request('/auth/me','GET',undefined,employeeCookie)).status,401);
+    console.log('API smoke test passed: onboarding, deadlines, registers, reassessment, approval, quiz secrecy/results, client isolation, PDF reports, RBAC, logout');
+  }finally{await app.close()}
+}
+main().catch(error=>{console.error(error);process.exitCode=1});
