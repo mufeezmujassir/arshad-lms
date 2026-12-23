@@ -187,6 +187,8 @@ model Client {
   locations    Location[]
   deployments  Deployment[]
   requests     ClientTrainingRequest[]
+  quizzes      Quiz[]
+  assignments  Assignment[]
   createdAt    DateTime                @default(now())
 
   @@unique([organizationId, name])
@@ -254,6 +256,8 @@ model Quiz {
   id              String         @id @default(uuid())
   organizationId String?
   organization Organization? @relation(fields: [organizationId], references: [id])
+  clientId        String?
+  client          Client?        @relation(fields: [clientId], references: [id])
   moduleId        Int
   module          TrainingModule @relation(fields: [moduleId], references: [id])
   title           String
@@ -302,6 +306,8 @@ model Assignment {
   id          String                 @id @default(uuid())
   organizationId String?
   organization Organization? @relation(fields: [organizationId], references: [id])
+  clientId    String?
+  client      Client?                @relation(fields: [clientId], references: [id])
   moduleId    Int
   module      TrainingModule         @relation(fields: [moduleId], references: [id])
   title       String
