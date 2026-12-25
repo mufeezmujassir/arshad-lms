@@ -15,8 +15,8 @@ function audit(db: PrismaService, actor: Actor, action: string, entity: string, 
 class EmployeeDto { @IsString() number!: string; @IsString() fullName!: string; @IsString() identityNumber!: string; @IsString() phone!: string; @IsDateString() joiningDate!: string; @IsOptional() @IsEmail() email?: string; @IsOptional() @MinLength(12) password?: string; @IsOptional() @IsString() department?: string; @IsOptional() @IsString() designation?: string; @IsOptional() @IsString() organizationId?:string; }
 class UserDto { @IsEmail() email!: string; @IsString() name!: string; @IsString() @MinLength(12) password!: string; @IsEnum(Role) role!: Role; @IsOptional() @IsString() employeeId?: string; @IsOptional() @IsString() clientId?: string; @IsOptional() @IsString() organizationId?:string; }
 class RoleDto { @IsEnum(Role) role!:Role; }
-class SessionDto { @IsInt() @Min(1) @Max(5) moduleId!: number; @IsString() title!: string; @IsDateString() startsAt!: string; @IsDateString() endsAt!: string; @IsOptional() @IsString() locationId?: string; @IsOptional() @IsString() trainerId?: string; @IsOptional() @IsString() organizationId?:string; @IsArray() @ArrayMinSize(1) @IsString({ each: true }) employeeIds!: string[]; }
-class SessionUpdateDto { @IsOptional() @IsString() title?:string;@IsOptional() @IsDateString() startsAt?:string;@IsOptional() @IsDateString() endsAt?:string;@IsOptional() @IsString() locationId?:string;@IsOptional() @IsString() trainerId?:string; }
+class SessionDto { @IsInt() @Min(1) @Max(5) moduleId!: number; @IsOptional() @IsArray() @IsInt({each:true}) @Min(1,{each:true}) @Max(5,{each:true}) moduleIds?: number[]; @IsString() title!: string; @IsDateString() startsAt!: string; @IsDateString() endsAt!: string; @IsOptional() @IsString() locationId?: string; @IsOptional() @IsString() trainerId?: string; @IsOptional() @IsString() programCoordinatorId?: string; @IsOptional() @IsString() organizationId?:string; @IsArray() @ArrayMinSize(1) @IsString({ each: true }) employeeIds!: string[]; }
+class SessionUpdateDto { @IsOptional() @IsString() title?:string;@IsOptional() @IsDateString() startsAt?:string;@IsOptional() @IsDateString() endsAt?:string;@IsOptional() @IsString() locationId?:string;@IsOptional() @IsString() trainerId?:string;@IsOptional() @IsString() programCoordinatorId?:string; }
 class RegisterDto { @IsString() employeeId!: string; @IsBoolean() value!: boolean; @IsOptional() @IsString() status?:string; }
 class AssessmentDto { @IsString() employeeId!: string; @IsInt() @Min(1) checklistId!: number; @IsEnum(AssessmentOutcome) outcome!: AssessmentOutcome; @IsArray() results!: object[]; @IsOptional() @IsString() notes?: string; @IsOptional() @IsString() evidenceObjectKey?:string; }
 class RemedialDto { @IsString() employeeId!:string; @IsString() notes!:string; }
@@ -27,12 +27,12 @@ class PlanDto { @IsString() locationId!: string; @IsString() employeeId!: string
 class ChecklistDto { @IsString() name!: string; @IsInt() @Min(1) @Max(5) moduleId!: number; @IsInt() @Min(0) @Max(100) passingThreshold!:number; @IsArray() @ArrayMinSize(1) @IsString({each:true}) criteria!: string[]; @IsOptional() @IsString() organizationId?:string; }
 class ModuleDto { @IsOptional() @IsInt() @Min(1) @Max(5) id?: number; @IsString() name!: string; @IsString() description!: string; @IsOptional() @IsInt() @Min(1) @Max(365) deadlineDays?: number; }
 
-@Controller('users') @Roles(Role.ADMIN,Role.ORG_ADMIN)
+@Controller('users') @Roles(Role.ADMIN)
 export class UsersController {
   constructor(private db: PrismaService) {}
-  @Get() list(@Req() req:AuthRequest) { return this.db.user.findMany({where:organizationScope(req.actor), select: { id:true,name:true,email:true,role:true,active:true,employeeId:true,clientId:true,organizationId:true }, orderBy:{createdAt:'desc'} }); }
+  @Roles(Role.ADMIN,Role.ORG_ADMIN,Role.TRAINING_MANAGER,Role.OPERATIONS_MANAGER) @Get() list(@Req() req:AuthRequest) { return this.db.user.findMany({where:organizationScope(req.actor), select: { id:true,name:true,email:true,role:true,active:true,employeeId:true,clientId:true,organizationId:true }, orderBy:{createdAt:'desc'} }); }
   @Post() async create(@Body() dto: UserDto, @Req() req: AuthRequest) {
-    if(req.actor.role===Role.ORG_ADMIN&&([Role.ADMIN,Role.ORG_ADMIN] as Role[]).includes(dto.role))throw new ForbiddenException();
+    if(req.actor.role!==Role.ADMIN)throw new ForbiddenException('Platform staff accounts are managed by the system administrator');
     const organizationId=req.actor.role===Role.ADMIN?dto.organizationId:req.actor.organizationId;
     if(dto.role!==Role.ADMIN&&!organizationId)throw new BadRequestException('Organization required');
     if(organizationId){const org=await this.db.organization.findUnique({where:{id:organizationId}});if(!org?.active)throw new BadRequestException('Organization unavailable')}

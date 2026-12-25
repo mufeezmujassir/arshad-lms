@@ -355,12 +355,14 @@ model TrainingSession {
   organization Organization? @relation(fields: [organizationId], references: [id])
   moduleId        Int
   module          TrainingModule       @relation(fields: [moduleId], references: [id])
+  moduleIds       Int[]                @default([])
   title           String
   startsAt        DateTime
   endsAt          DateTime
   locationId      String?
   location        Location?            @relation(fields: [locationId], references: [id])
   trainerId       String?
+  programCoordinatorId String?
   status          SessionStatus        @default(SCHEDULED)
   participants    SessionParticipant[]
   attendance      Attendance[]

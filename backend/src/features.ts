@@ -10,14 +10,16 @@ export const featureRoles: Record<string, Role[]> = {
   quizzes: [Role.ADMIN,Role.ORG_ADMIN,Role.TRAINING_MANAGER,Role.TRAINER,Role.EMPLOYEE],
   assignments: [Role.ADMIN,Role.ORG_ADMIN,Role.TRAINING_MANAGER,Role.TRAINER,Role.EMPLOYEE],
   materials: [Role.ADMIN,Role.ORG_ADMIN,Role.TRAINER,Role.EMPLOYEE],
-  clients: [Role.ADMIN,Role.ORG_ADMIN,Role.OPERATIONS_MANAGER,Role.TRAINING_MANAGER,Role.CLIENT],
+  // Client/customer management is retained in the data model for future deployment
+  // workflows, but it is intentionally not exposed in the current organization-first UI.
+  clients: [],
   locations: [Role.ADMIN,Role.ORG_ADMIN,Role.OPERATIONS_MANAGER,Role.TRAINING_MANAGER,Role.CLIENT],
   deployments: [Role.ADMIN,Role.ORG_ADMIN,Role.OPERATIONS_MANAGER,Role.CLIENT],
   'training-plans': [Role.ADMIN,Role.ORG_ADMIN,Role.TRAINING_MANAGER,Role.EMPLOYEE,Role.CLIENT],
   compliance: [Role.ADMIN,Role.ORG_ADMIN,Role.HR,Role.TRAINING_MANAGER,Role.OPERATIONS_MANAGER,Role.EMPLOYEE,Role.CLIENT],
   calendars: [Role.ADMIN,Role.ORG_ADMIN,Role.TRAINING_MANAGER,Role.TRAINER,Role.EMPLOYEE,Role.CLIENT],
   notifications: Object.values(Role),
-  users: [Role.ADMIN,Role.ORG_ADMIN],
+  users: [Role.ADMIN],
   'audit-logs': [Role.ADMIN,Role.ORG_ADMIN],
   reports: [Role.ADMIN,Role.ORG_ADMIN,Role.HR,Role.TRAINING_MANAGER,Role.OPERATIONS_MANAGER,Role.TRAINER,Role.CLIENT],
   'client-training-requests': [Role.ADMIN,Role.ORG_ADMIN,Role.TRAINING_MANAGER,Role.CLIENT],
