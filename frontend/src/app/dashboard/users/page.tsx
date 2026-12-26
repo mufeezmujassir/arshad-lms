@@ -48,6 +48,11 @@ export default function Users() {
     catch (e) { setError(e instanceof Error ? e.message : 'Deactivation failed'); }
   }
 
+  async function reactivate(id: string) {
+    try { await api(`/users/${id}/reactivate`, { method: 'PATCH' }); setRefresh((value) => value + 1); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Reactivation failed'); }
+  }
+
   return <Shell user={user}>
     <h1 className="mb-2 text-3xl font-bold">Users and roles</h1>
     <p className="mb-7 text-slate-500">Create and manage staff accounts. Organization admins are automatically scoped to their organization.</p>
@@ -61,6 +66,6 @@ export default function Users() {
         <Button>Create account</Button>
       </form>
     </CardContent></Card>
-    <Card><CardHeader><CardTitle>Accounts</CardTitle></CardHeader><CardContent><div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-slate-500"><th className="p-3">Name</th><th className="p-3">Email</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead><tbody>{rows.map((row) => <tr key={row.id} className="border-b"><td className="p-3">{row.name}</td><td className="p-3">{row.email}</td><td className="p-3"><select aria-label={`Role for ${row.name}`} className="rounded border p-2" value={row.role} disabled={row.id === user.id} onChange={(e) => change(row.id, e.target.value)}>{allowedRoles.map((value) => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></td><td className="p-3"><Badge>{row.active ? 'Active' : 'Inactive'}</Badge></td><td className="p-3">{row.active && row.id !== user.id && <Button size="sm" variant="destructive" onClick={() => deactivate(row.id)}>Deactivate</Button>}</td></tr>)}</tbody></table></div></CardContent></Card>
+    <Card><CardHeader><CardTitle>Accounts</CardTitle></CardHeader><CardContent><div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-left text-slate-500"><th className="p-3">Name</th><th className="p-3">Email</th><th className="p-3">Role</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead><tbody>{rows.map((row) => <tr key={row.id} className="border-b"><td className="p-3">{row.name}</td><td className="p-3">{row.email}</td><td className="p-3"><select aria-label={`Role for ${row.name}`} className="rounded border p-2" value={row.role} disabled={row.id === user.id} onChange={(e) => change(row.id, e.target.value)}>{allowedRoles.map((value) => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></td><td className="p-3"><Badge>{row.active ? 'Active' : 'Inactive'}</Badge></td><td className="p-3">{row.id !== user.id && (row.active ? <Button size="sm" variant="destructive" onClick={() => deactivate(row.id)}>Deactivate</Button> : <Button size="sm" onClick={() => reactivate(row.id)}>Reactivate</Button>)}</td></tr>)}</tbody></table></div></CardContent></Card>
   </Shell>;
 }
