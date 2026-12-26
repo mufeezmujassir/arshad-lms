@@ -10,9 +10,7 @@ export const featureRoles: Record<string, Role[]> = {
   quizzes: [Role.ADMIN,Role.ORG_ADMIN,Role.TRAINING_MANAGER,Role.TRAINER,Role.EMPLOYEE],
   assignments: [Role.ADMIN,Role.ORG_ADMIN,Role.TRAINING_MANAGER,Role.TRAINER,Role.EMPLOYEE],
   materials: [Role.ADMIN,Role.ORG_ADMIN,Role.TRAINER,Role.EMPLOYEE],
-  // Client/customer management is retained in the data model for future deployment
-  // workflows, but it is intentionally not exposed in the current organization-first UI.
-  clients: [],
+  clients: [Role.ADMIN,Role.ORG_ADMIN,Role.OPERATIONS_MANAGER,Role.TRAINING_MANAGER,Role.CLIENT],
   locations: [Role.ADMIN,Role.ORG_ADMIN,Role.OPERATIONS_MANAGER,Role.TRAINING_MANAGER,Role.CLIENT],
   deployments: [Role.ADMIN,Role.ORG_ADMIN,Role.OPERATIONS_MANAGER,Role.CLIENT],
   'training-plans': [Role.ADMIN,Role.ORG_ADMIN,Role.TRAINING_MANAGER,Role.EMPLOYEE,Role.CLIENT],
