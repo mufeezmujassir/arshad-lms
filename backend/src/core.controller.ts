@@ -27,14 +27,14 @@ class PlanDto { @IsString() locationId!: string; @IsString() employeeId!: string
 class ChecklistDto { @IsString() name!: string; @IsInt() @Min(1) @Max(5) moduleId!: number; @IsInt() @Min(0) @Max(100) passingThreshold!:number; @IsArray() @ArrayMinSize(1) @IsString({each:true}) criteria!: string[]; @IsOptional() @IsString() organizationId?:string; }
 class ModuleDto { @IsOptional() @IsInt() @Min(1) @Max(5) id?: number; @IsString() name!: string; @IsString() description!: string; @IsOptional() @IsInt() @Min(1) @Max(365) deadlineDays?: number; }
 
-@Controller('users') @Roles(Role.ADMIN)
+@Controller('users') @Roles(Role.ADMIN,Role.ORG_ADMIN)
 export class UsersController {
   constructor(private db: PrismaService) {}
   @Roles(Role.ADMIN,Role.ORG_ADMIN,Role.TRAINING_MANAGER,Role.OPERATIONS_MANAGER) @Get() list(@Req() req:AuthRequest) { return this.db.user.findMany({where:organizationScope(req.actor), select: { id:true,name:true,email:true,role:true,active:true,employeeId:true,clientId:true,organizationId:true }, orderBy:{createdAt:'desc'} }); }
   @Post() async create(@Body() dto: UserDto, @Req() req: AuthRequest) {
-    if(req.actor.role!==Role.ADMIN)throw new ForbiddenException('Platform staff accounts are managed by the system administrator');
+    if(req.actor.role!==Role.ADMIN && ([Role.ADMIN,Role.ORG_ADMIN,Role.CLIENT,Role.EMPLOYEE] as Role[]).includes(dto.role))throw new ForbiddenException('Organizations can create staff accounts only');
     const organizationId=req.actor.role===Role.ADMIN?dto.organizationId:req.actor.organizationId;
-    if(dto.role!==Role.ADMIN&&!organizationId)throw new BadRequestException('Organization required');
+    if(req.actor.role!==Role.ADMIN&&!organizationId)throw new BadRequestException('Organization required');
     if(organizationId){const org=await this.db.organization.findUnique({where:{id:organizationId}});if(!org?.active)throw new BadRequestException('Organization unavailable')}
     if (dto.role === Role.EMPLOYEE && !dto.employeeId || dto.role === Role.CLIENT && !dto.clientId) throw new BadRequestException('Role requires linked employee or client');
     if(dto.employeeId){const employee=await this.db.employee.findUnique({where:{id:dto.employeeId}});if(!employee||employee.organizationId!==organizationId)throw new ForbiddenException()}

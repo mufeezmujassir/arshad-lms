@@ -19,7 +19,7 @@ export const featureRoles: Record<string, Role[]> = {
   compliance: [Role.ADMIN,Role.ORG_ADMIN,Role.HR,Role.TRAINING_MANAGER,Role.OPERATIONS_MANAGER,Role.EMPLOYEE,Role.CLIENT],
   calendars: [Role.ADMIN,Role.ORG_ADMIN,Role.TRAINING_MANAGER,Role.TRAINER,Role.EMPLOYEE,Role.CLIENT],
   notifications: Object.values(Role),
-  users: [Role.ADMIN],
+  users: [Role.ADMIN,Role.ORG_ADMIN],
   'audit-logs': [Role.ADMIN,Role.ORG_ADMIN],
   reports: [Role.ADMIN,Role.ORG_ADMIN,Role.HR,Role.TRAINING_MANAGER,Role.OPERATIONS_MANAGER,Role.TRAINER,Role.CLIENT],
   'client-training-requests': [Role.ADMIN,Role.ORG_ADMIN,Role.TRAINING_MANAGER,Role.CLIENT],
